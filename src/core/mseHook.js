@@ -95,10 +95,11 @@ export function readiness(immediate = false) {
 }
 
 export function setupMseHooks() {
-  const originalAdd = page.MediaSource.prototype.addSourceBuffer;
+  const { MediaSource } = page;
+  const originalAdd = MediaSource.prototype.addSourceBuffer;
   const originalAppend = page.SourceBuffer.prototype.appendBuffer;
 
-  page.MediaSource.prototype.addSourceBuffer = function (mime) {
+  MediaSource.prototype.addSourceBuffer = function (mime) {
     let generation = S.mediaSources.get(this);
     if (!generation) {
       generation = S.nextGeneration++;
@@ -191,4 +192,15 @@ export function setupMseHooks() {
     }
     return originalAppend.call(this, input);
   };
+
+  // SOOP checks this flag before creating its live-cache MSE worker. Its
+  // main-thread fallback feeds the same media bytes through the hooks above.
+  const workerSupport = Object.getOwnPropertyDescriptor(MediaSource, 'canConstructInDedicatedWorker');
+  if (workerSupport?.configurable && MediaSource.canConstructInDedicatedWorker === true) {
+    Object.defineProperty(MediaSource, 'canConstructInDedicatedWorker', {
+      configurable: true,
+      enumerable: workerSupport.enumerable,
+      get: () => false
+    });
+  }
 }

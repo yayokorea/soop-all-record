@@ -9,7 +9,7 @@
 // @name:vi            Trình ghi livestream SOOP nguyên bản không mất chất lượng
 // @name:id            Perekam Live SOOP Lossless dari Stream Asli
 // @namespace          https://github.com/yayokorea/soop-all-record
-// @version            4.1.10
+// @version            4.1.11
 // @author             Yayo
 // @description        SOOP 라이브 원본 스트림을 디스크에 무손실로 저장합니다.
 // @description:ko     SOOP 라이브 원본 스트림을 디스크에 무손실로 저장합니다.
@@ -65,7 +65,7 @@
     return activeCount > 0 || bufferCount > 0;
   };
   const S = {
-    version: "4.1.10",
+    version: "4.1.11",
     recording: false,
     starting: false,
     stopping: false,
@@ -1002,9 +1002,10 @@ ${merge.scriptName} 실행 시 MP4가 생성됩니다.`,
     }
   }
   function setupMseHooks() {
-    const originalAdd = page.MediaSource.prototype.addSourceBuffer;
+    const { MediaSource } = page;
+    const originalAdd = MediaSource.prototype.addSourceBuffer;
     const originalAppend = page.SourceBuffer.prototype.appendBuffer;
-    page.MediaSource.prototype.addSourceBuffer = function(mime) {
+    MediaSource.prototype.addSourceBuffer = function(mime) {
       let generation = S.mediaSources.get(this);
       if (!generation) {
         generation = S.nextGeneration++;
@@ -1078,6 +1079,14 @@ ${merge.scriptName} 실행 시 MP4가 생성됩니다.`,
       }
       return originalAppend.call(this, input);
     };
+    const workerSupport = Object.getOwnPropertyDescriptor(MediaSource, "canConstructInDedicatedWorker");
+    if ((workerSupport == null ? void 0 : workerSupport.configurable) && MediaSource.canConstructInDedicatedWorker === true) {
+      Object.defineProperty(MediaSource, "canConstructInDedicatedWorker", {
+        configurable: true,
+        enumerable: workerSupport.enumerable,
+        get: () => false
+      });
+    }
   }
   function openDb() {
     return new Promise((resolve, reject) => {
